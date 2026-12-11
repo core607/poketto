@@ -9,8 +9,11 @@ import io.github.core607.poketto.games.GameContentSnapshots;
 import io.github.core607.poketto.games.GameLibrary;
 import io.github.core607.poketto.workspace.WorkspaceCatalog;
 import io.github.core607.poketto.workspace.WorkspacePublications;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -29,10 +32,19 @@ class WebConfiguration {
 
     @Bean
     PublicSiteSearch publicSiteSearch(
-            PublicContentSnapshots snapshots, WorkspacePublications publications, ObjectProvider<GameLibrary> games) {
+            PublicContentSnapshots snapshots,
+            WorkspacePublications publications,
+            ObjectProvider<GameLibrary> games,
+            ObjectProvider<MeterRegistry> registries) {
+        Timer scanTime = Optional.ofNullable(registries.getIfAvailable())
+                .map(registry -> Timer.builder("poketto.public.search.duration")
+                        .description("Time spent on admitted public site searches")
+                        .register(registry))
+                .orElse(null);
         return new PublicSiteSearch(
                 publications,
-                new GameContentSnapshots(new WebsiteContentSnapshots(snapshots, publications), games.getIfAvailable()));
+                new GameContentSnapshots(new WebsiteContentSnapshots(snapshots, publications), games.getIfAvailable()),
+                scanTime);
     }
 
     @Bean

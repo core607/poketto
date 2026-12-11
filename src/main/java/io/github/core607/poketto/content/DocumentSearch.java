@@ -55,27 +55,35 @@ public record DocumentSearch(String query, String tag, Instant from, Instant to,
      * unfiltered browse with an empty page.
      */
     public boolean matches(String title, String body, List<String> tags, Instant createdAt) {
-        return (tag.isEmpty() || tags.contains(tag))
-                && (from == null || !createdAt.isBefore(from))
-                && (to == null || !createdAt.isAfter(to))
-                && (query.isEmpty()
-                        || title.contains(query)
-                        || MarkdownText.visible(body).contains(query));
+        return matchesMetadata(tags, createdAt) && matchesText(title, body);
     }
 
-    /** The requested window of an already-filtered result; the caller still reports the full count. */
+    /** A creation window starts at {@code from} and ends just before {@code to}. */
+    public boolean matchesMetadata(List<String> tags, Instant createdAt) {
+        return (tag.isEmpty() || tags.contains(tag))
+                && (from == null || !createdAt.isBefore(from))
+                && (to == null || createdAt.isBefore(to));
+    }
+
+    public boolean matchesText(String title, String body) {
+        return query.isEmpty() || title.contains(query) || MarkdownText.visible(body).contains(query);
+    }
+
+    /** Takes a window from the filtered result, keeping the tail visible when a filter narrows it. */
     public <T> List<T> page(List<T> matches) {
-        return matches.stream().skip(offset).limit(limit).toList();
+        int lastWindow = Math.max(0, matches.size() - limit);
+        int start = Math.min(offset, lastWindow);
+        return matches.stream().skip(start).limit(limit).toList();
     }
 
     /**
-     * The excerpt shown beside a hit, cut around the first occurrence of the query; without a query
-     * it is the document's {@linkplain MarkdownText#lead lead prose}. Both edges are
-     * kept outside surrogate pairs, so the excerpt never ends in half of a character that the
-     * reader would receive as a replacement glyph.
+     * The excerpt shown beside a hit, cut around the first occurrence of the query; a metadata-only
+     * match starts at the beginning of the reading summary. Both edges are kept outside surrogate
+     * pairs, so the excerpt never ends in half of a character the reader would receive as a
+     * replacement glyph.
      */
     public String snippet(String title, String markdown) {
-        String body = query.isEmpty() ? MarkdownText.lead(title, markdown) : MarkdownText.summary(title, markdown);
+        String body = MarkdownText.summary(title, markdown);
         int match = query.isEmpty() ? 0 : Math.max(0, body.indexOf(query));
         return excerpt(body, match, query.length());
     }
