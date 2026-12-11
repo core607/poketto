@@ -1,5 +1,7 @@
 package io.github.core607.poketto.web.internal;
 
+import io.github.core607.poketto.content.DocumentSearch;
+import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -18,9 +20,17 @@ class PublicSiteSearchController {
 
     @GetMapping("/api/public/search")
     ResponseEntity<PublicSiteSearch.Page> search(
-            @RequestParam String query,
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "") String tag,
+            @RequestParam(defaultValue = "") String space,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(defaultValue = "newest") String sort,
+            @RequestParam(defaultValue = "false") boolean facets,
             @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "12") int limit) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.search(query, offset, limit));
+        var documents = new DocumentSearch(query, tag, from, to, offset, limit);
+        var filters = new PublicSearchFilters(documents, space, PublicSearchOrder.parse(sort), facets);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.search(filters));
     }
 }
